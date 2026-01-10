@@ -1,0 +1,64 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: https://aarnio.dev
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Generate RSS feed
+        run: python3 support/gen-rss.py
+
+      - name: Update posts list
+        run: python3 support/update-posts-list.py
+
+      - name: Flatten posts directory
+        run: |
+          # Check for overlapping files
+          for file in public/posts/*; do
+            filename=$(basename "$file")
+            if [ -e "public/$filename" ]; then
+              echo "Error: File '$filename' exists in both public/ and public/posts/"
+              exit 1
+            fi
+          done
+
+          # Copy all files from public/posts to public/
+          cp -r public/posts/* public/
+          # Remove the posts directory from public so it's not in the deployment
+          rm -rf public/posts
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "public"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

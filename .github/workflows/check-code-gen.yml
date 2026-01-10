@@ -1,0 +1,40 @@
+name: Check Code Generation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check-code-gen:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Generate RSS feed
+        run: python3 support/gen-rss.py
+
+      - name: Update posts list
+        run: python3 support/update-posts-list.py
+
+      - name: Check if generated files changed
+        run: |
+          if [ ! -f public/feed.xml ]; then
+            echo "Error: public/feed.xml does not exist"
+            echo "Please run 'python3 support/gen-rss.py' and commit feed.xml"
+            exit 1
+          fi
+          if ! git diff --quiet public/feed.xml public/index.html public/posts.html; then
+            echo "Error: Generated files differ from expected versions"
+            echo "Please run 'python3 support/gen-rss.py' and 'python3 support/update-posts-list.py' and commit the updated files"
+            git diff public/feed.xml public/index.html public/posts.html
+            exit 1
+          fi
+          echo "✓ Generated files are correct"
